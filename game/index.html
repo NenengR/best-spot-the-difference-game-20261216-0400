@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Twin Carriage: a spot the difference night train</title>
+<style>
+  :root {
+    --ink: #f4ead2;
+    --ink-dim: #c9b48a;
+    --brass: #e8c15a;
+    --panel: #241428;
+    --panel-2: #2e1a30;
+    --accent: #2ee6a8;
+    --danger: #ff6a5e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(1100px 520px at 50% -8%, #3d2450 0%, rgba(61,36,80,0) 62%),
+      linear-gradient(180deg, #170f22 0%, #1e1229 55%, #120a1a 100%);
+    color: var(--ink);
+    font-family: Georgia, 'Times New Roman', serif;
+    display: flex;
+    justify-content: center;
+    padding: 14px 16px 18px;
+  }
+  #app { width: min(1240px, 100%); }
+  header {
+    display: flex;
+    align-items: baseline;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  h1 {
+    font-size: 34px;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+    text-shadow: 0 2px 14px rgba(232,193,90,0.35);
+  }
+  h1 .gold { color: var(--brass); }
+  .tagline { color: var(--ink-dim); font-style: italic; font-size: 15px; }
+  #carriage-name { margin-left: auto; text-align: right; }
+  #carriage-name .name { font-size: 19px; color: var(--brass); font-weight: 700; }
+  #carriage-name .sub { font-size: 13px; color: var(--ink-dim); font-style: italic; }
+
+  #hud {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid rgba(232,193,90,0.4);
+    border-radius: 14px;
+    padding: 9px 14px;
+    margin-bottom: 10px;
+    box-shadow: 0 8px 26px rgba(0,0,0,0.45);
+  }
+  #remain-pill {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #120a1a;
+    border: 2px solid var(--accent);
+    border-radius: 999px;
+    padding: 5px 18px 5px 14px;
+  }
+  #remain-num { font-size: 34px; font-weight: 700; color: var(--accent); line-height: 1; }
+  #remain-label { font-size: 13px; letter-spacing: 0.14em; color: var(--ink); line-height: 1.25; }
+  #remain-label small { display: block; color: var(--ink-dim); letter-spacing: 0.05em; font-size: 12px; }
+  .stat { text-align: center; min-width: 74px; }
+  .stat .value { font-size: 24px; font-weight: 700; line-height: 1.1; }
+  .stat .key { font-size: 11px; letter-spacing: 0.16em; color: var(--ink-dim); }
+  #timer-value.low { color: var(--danger); }
+  #combo-value { color: var(--brass); }
+  #timebar-wrap { flex: 1 1 160px; height: 12px; background: #120a1a; border-radius: 999px; overflow: hidden; border: 1px solid rgba(232,193,90,0.35); }
+  #timebar { height: 100%; width: 100%; background: linear-gradient(90deg, #2ee6a8, #e8c15a); border-radius: 999px; transition: width 0.2s linear; }
+  #timebar.low { background: linear-gradient(90deg, #ff6a5e, #e87a4a); }
+  .btn {
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--ink);
+    background: #3a2140;
+    border: 1px solid rgba(232,193,90,0.55);
+    border-radius: 10px;
+    padding: 8px 14px;
+    cursor: pointer;
+  }
+  .btn:hover:not(:disabled) { background: #4a2a52; }
+  .btn:disabled { opacity: 0.42; cursor: default; }
+  .btn.on { background: var(--brass); color: #2c1c08; }
+
+  #stage { position: relative; }
+  #panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .panel-wrap { position: relative; }
+  .panel-tag {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    z-index: 3;
+    background: rgba(18,10,26,0.78);
+    border: 1px solid rgba(232,193,90,0.5);
+    color: var(--brass);
+    font-size: 12px;
+    letter-spacing: 0.18em;
+    padding: 3px 10px;
+    border-radius: 999px;
+    pointer-events: none;
+  }
+  canvas.panel {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 16px;
+    border: 3px solid #6d4a22;
+    box-shadow: 0 14px 34px rgba(0,0,0,0.55), inset 0 0 0 2px rgba(232,193,90,0.35);
+    cursor: crosshair;
+    background: #1e1229;
+  }
+  .panel-wrap.shake { animation: shake 0.36s ease; }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-7px); }
+    45% { transform: translateX(6px); }
+    70% { transform: translateX(-4px); }
+  }
+  #lens {
+    position: fixed;
+    width: 190px;
+    height: 190px;
+    border-radius: 50%;
+    border: 4px solid var(--brass);
+    box-shadow: 0 12px 34px rgba(0,0,0,0.6);
+    pointer-events: none;
+    display: none;
+    z-index: 30;
+    background: #1e1229;
+  }
+
+  #overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(14,8,20,0.72);
+    border-radius: 16px;
+    backdrop-filter: blur(2px);
+  }
+  #overlay.show { display: flex; }
+  .card {
+    max-width: 640px;
+    width: calc(100% - 48px);
+    background: linear-gradient(180deg, #2e1a30, #201224);
+    border: 2px solid rgba(232,193,90,0.6);
+    border-radius: 18px;
+    padding: 26px 34px;
+    text-align: center;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+  }
+  .card h2 { font-size: 32px; color: var(--brass); margin-bottom: 8px; }
+  .card p { color: var(--ink); font-size: 16px; line-height: 1.5; margin-bottom: 10px; }
+  .card .small { color: var(--ink-dim); font-size: 14px; }
+  .card .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+  .card .btn.big { font-size: 18px; padding: 11px 22px; background: var(--brass); color: #2c1c08; border: none; }
+  .carriage-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 4px; text-align: left; }
+  .carriage-list button {
+    font-family: inherit;
+    text-align: left;
+    background: #1a0f22;
+    color: var(--ink);
+    border: 1px solid rgba(232,193,90,0.4);
+    border-radius: 12px;
+    padding: 10px 14px;
+    cursor: pointer;
+    font-size: 15px;
+  }
+  .carriage-list button:hover:not(:disabled) { border-color: var(--brass); }
+  .carriage-list button:disabled { opacity: 0.45; cursor: default; }
+  .carriage-list .done { color: var(--accent); font-size: 13px; display: block; margin-top: 2px; }
+  .carriage-list .meta { color: var(--ink-dim); font-size: 13px; display: block; margin-top: 2px; }
+
+  footer {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  #dots { display: flex; gap: 7px; align-items: center; }
+  .dot {
+    width: 17px; height: 17px; border-radius: 50%;
+    border: 2px solid rgba(232,193,90,0.65);
+    background: transparent;
+  }
+  .dot.found { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 10px rgba(46,230,168,0.7); }
+  #message { font-size: 16px; font-style: italic; color: var(--ink); min-height: 22px; }
+  #message.good { color: var(--accent); }
+  #message.bad { color: var(--danger); }
+  .keys { margin-left: auto; color: var(--ink-dim); font-size: 13px; }
+  .keys b { color: var(--ink); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>The Twin <span class="gold">Carriage</span></h1>
+    <div class="tagline">one night train, every carriage painted twice, only one of them is lying</div>
+    <div id="carriage-name">
+      <div class="name" id="level-name">Carriage I: The Supper Service</div>
+      <div class="sub" id="level-sub">Dining car, second sitting</div>
+    </div>
+  </header>
+
+  <div id="hud">
+    <div id="remain-pill">
+      <div id="remain-num">9</div>
+      <div id="remain-label">DIFFERENCES REMAIN<small id="found-label">0 of 9 found</small></div>
+    </div>
+    <div class="stat"><div class="value" id="timer-value">2:30</div><div class="key">TIME</div></div>
+    <div id="timebar-wrap"><div id="timebar"></div></div>
+    <div class="stat"><div class="value" id="score-value">0</div><div class="key">SCORE</div></div>
+    <div class="stat"><div class="value" id="combo-value">x1</div><div class="key">COMBO</div></div>
+    <button class="btn" id="hint-btn">Hint (3)</button>
+    <button class="btn" id="lens-btn">Lens</button>
+    <button class="btn" id="pause-btn">Pause</button>
+    <button class="btn" id="sound-btn">Sound on</button>
+  </div>
+
+  <div id="stage">
+    <div id="panels">
+      <div class="panel-wrap" id="wrap-left">
+        <div class="panel-tag">CARRIAGE A</div>
+        <canvas class="panel" id="panel-left" width="560" height="420"></canvas>
+      </div>
+      <div class="panel-wrap" id="wrap-right">
+        <div class="panel-tag">CARRIAGE B</div>
+        <canvas class="panel" id="panel-right" width="560" height="420"></canvas>
+      </div>
+    </div>
+    <div id="overlay"></div>
+  </div>
+
+  <footer>
+    <div id="dots"></div>
+    <div id="message">Click either carriage where the twins disagree.</div>
+    <div class="keys"><b>Arrows / WASD</b> reticle &nbsp; <b>Enter</b> mark &nbsp; <b>Shift / L</b> lens &nbsp; <b>H</b> hint &nbsp; <b>P</b> pause</div>
+  </footer>
+</div>
+<canvas id="lens" width="190" height="190"></canvas>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
